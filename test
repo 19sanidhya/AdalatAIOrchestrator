@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+project="adalat-test-$$"
+test_stack() {
+    ./compose -p "$project" -f compose.yaml -f compose.test.yaml "$@"
+}
+trap 'test_stack down -v --remove-orphans --rmi local' EXIT
+test_stack build migrate mock api tests
+test_stack run --rm tests "$@"

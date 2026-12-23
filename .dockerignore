@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!uv.lock
+!adalat/
+!mock_ml/
+!tests/
+!alembic.ini
+!migrations/
+**/__pycache__

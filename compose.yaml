@@ -1,0 +1,56 @@
+x-service: &service
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  volumes: [pdfs:/pdfs]
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    mock: {condition: service_healthy}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: adalat
+      POSTGRES_PASSWORD: adalat
+      POSTGRES_DB: adalat
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adalat -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    command: [alembic, upgrade, head]
+    depends_on:
+      db: {condition: service_healthy}
+  mock:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    command: [uvicorn, mock_ml.api:app, --host, 0.0.0.0]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/_test/stats')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    <<: *service
+    ports: ["127.0.0.1:${API_PORT:-8010}:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  worker:
+    <<: *service
+    command: [python, -m, adalat.worker]
+    restart: unless-stopped
+volumes:
+  postgres:
+  pdfs:

@@ -1,0 +1,31 @@
+x-test-environment: &test-environment
+  DATABASE_URL: postgresql+asyncpg://adalat:adalat@db/adalat_test
+  ML_URL: http://mock:8000
+  STORAGE_DIR: /pdfs
+
+services:
+  db:
+    environment:
+      POSTGRES_DB: adalat_test
+  migrate:
+    env_file: !reset []
+    environment: *test-environment
+  mock:
+    env_file: !reset []
+  api:
+    ports: !reset []
+    env_file: !override [tests/timing.env]
+    environment: *test-environment
+  worker:
+    profiles: [unused]
+  tests:
+    build:
+      context: .
+      target: test
+    env_file: [tests/timing.env]
+    environment:
+      <<: *test-environment
+      TEST_API_URL: http://api:8000
+    volumes: [pdfs:/pdfs]
+    depends_on:
+      api: {condition: service_healthy}
